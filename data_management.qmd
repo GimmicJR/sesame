@@ -237,6 +237,7 @@ recall_events <- allergy_recalls |>
     product_count = n()
   )
 
+
 ```
 
 ```{r}
@@ -250,6 +251,22 @@ recall_events <- recall_events |>
       "Other Allergens"
     )
   )
+recall_events |>
+  select(
+    allergen_group,
+    class_one,
+    allergen_count,
+    product_count,
+    milk,
+    peanut,
+    wheat,
+    soy,
+    egg,
+    tree_nut,
+    fish,
+    shellfish
+  ) |>
+  tbl_summary(by = allergen_group)
   glimpse(recall_events)
 
 ```
@@ -290,5 +307,138 @@ model4 <- glm(
 summary(model4)
 
 exp(coef(model4))
+
+```
+```{r}
+recall_events <- recall_events |>
+  mutate(
+    predicted = predict(model4, type = "response")
+  )
+recall_events <- recall_events |>
+  mutate(
+    prediction = if_else(predicted >= 0.5, TRUE, FALSE)
+  )
+recall_events |>
+  count(class_one, prediction)
+
+```
+
+```{r}
+recall_events |>
+  summarize(
+    accuracy = mean(class_one == prediction)
+  )
+recall_events |>
+  count(class_one) |>
+  mutate(proportion = n / sum(n))
+
+```
+```{r}
+recall_events |>
+  mutate(correct = class_one == prediction) |>
+  ggplot(aes(x = correct, fill = correct)) +
+  geom_bar() +
+  scale_fill_manual(values = c(
+    "TRUE" = "#64748B",
+    "FALSE" = "#B91C1C"
+  )) +
+  labs(
+    title = "Logistic Regression Prediction Accuracy",
+    x = "Correct Prediction",
+    y = "Number of Recall Events"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+```
+```{r}
+allergens_long <- recall_events |>
+  select(
+    event_id, class_one,
+    sesame, milk, peanut, wheat, soy,
+    egg, tree_nut, fish, shellfish
+  ) |>
+  pivot_longer(
+    cols = c(
+      sesame, milk, peanut, wheat, soy,
+      egg, tree_nut, fish, shellfish
+    ),
+    names_to = "allergen",
+    values_to = "present"
+  ) |>
+  filter(present == TRUE)
+
+```
+
+```{r}
+ggplot(allergens_long, aes(
+  x = allergen,
+  fill = allergen == "sesame"
+)) +
+  geom_bar() +
+  scale_fill_manual(values = c(
+    "TRUE" = "#E9A23B",
+    "FALSE" = "#64748B"
+  )) +
+  coord_flip() +
+  labs(
+    title = "Recall Events by Major Allergen",
+    x = "Allergen",
+    y = "Number of Recall Events"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+```{r}
+
+ggplot(allergens_long, aes(
+  x = allergen,
+  fill = class_one
+)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(
+    values = c(
+      "TRUE" = "#B91C1C",
+      "FALSE" = "#94A3B8"
+    ),
+    labels = c("Not Class I", "Class I")
+  ) +
+  coord_flip() +
+  labs(
+    title = "Recall Severity by Major Allergen",
+    x = "Allergen",
+    y = "Proportion",
+    fill = "Severity"
+  ) +
+  theme_minimal()
+```
+
+
+```{r}
+allergens_long |>
+  group_by(allergen) |>
+  summarize(
+    total = n(),
+    class_one_rate = mean(class_one)
+  ) |>
+  arrange(desc(class_one_rate))
+
+```
+
+```{r}
+allergy_recalls |>
+  filter(sesame == TRUE) |>
+  count(reason_for_recall) |>
+  arrange(desc(n))
+
+```
+
+
+```{r}
+allergy_recalls |>
+  filter(sesame == FALSE) |>
+  count(reason_for_recall) |>
+  arrange(desc(n))
 
 ```
