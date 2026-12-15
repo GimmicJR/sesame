@@ -1,0 +1,313 @@
+---
+title: "Sesame vs. Other Major Food Allergens"
+subtitle: "An Analysis of FDA Food Recall Severity"
+author: "Jack Roue"
+format:
+  pdf:
+    echo: false
+  html:
+    echo: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+library(tidyverse)
+library(gtsummary)
+
+recall_events <- read_csv("data/recall_events.csv")
+allergy_recalls <- read_csv("data/allergy_recalls.csv")
+
+```
+
+## Introduction
+
+Food allergies are a problem for a lot of people in America including myself. Having a sesame allergy has made me more aware of the importance of accurate food labeling and the risks that come with undeclared ingredients as I sometimes have even had small reactions to foods where sesame was not listed in the ingredients. Consumers with food allergies rely on manufactures to correctly identify allergens in their products so they can be sure what they are eating is safe.
+
+After learning about my sesame allergy I looked more into how common is was, in early 2023 sesame's because the ninth major food allergen recognized by the United States and that means its subject to the food labeling law. This made me wonder if it was classified as a major allergen how does it compare to other's when looking at severity and prevelance.
+
+My original proposal focoused on predicting the future prevalence of sesame allergies but after researching the available data I could not find enough historical information to support this question. The data I found and decided to investigate was the publicly available food recall records from the FDA.
+
+The overall goal of this project is to gain a better understanding of relationships between these major allergens and the severity in the recalls. This could help everyday people understand better why food gets recalled, why it is an issue, and be more wary of actually returning recalled food.
+
+My Research Question: How does the likelihood of a Class I food recall differ between sesame-related recall events and events involving other major food allergens?
+
+I initially expected sesame-related recalls to have a higher proportion of Class I classifications because sesame has only recently been added to federal major allergen labeling requirements.
+
+## Data Source
+
+The data used in this project was downloaded from the FDA Food Recall Enforcement Report through openFDA. I chose this because it was reliable and provided lots of data not only to my allergen but to the other major allergen's to compare rates and severity.
+
+The FDA collects this information through their Recall Enterprise System. The records provide the companies involved, reasons for recall, and classification.
+
+The original dataset was a JSON file that I imported with jsonlite. Before filtering or cleaning it had 29,673 observations and 25 variables. I used an LLM to help me extract the data as I had more previous practice with csv's which I could not download the data as.
+
+One thing that made the data wrangling a little tricky was that a recall event can have several products involved so different observations might fall under the same event. This became an important consideration later in my project.
+
+You will see the terms Class I, Class II, and Class III pop up in this report so here is what the FDA classifies them as.
+
+Class I is exposure that could cause serious adverse health consequences or death. Class II means exposure could cause temporary or medically reversible health consequences, or the probability of serious problems is remote. And finally class II means exposure is unlikely to cause these adverse health problems.
+
+I focused on Class I as it is the most dangerous and potentially harmful to myself and others. The thing this data set does not list is any allergic reaction on people effected per recall due to undeclared allergen. This means we can't directly look at the danger of the food allergy because we don't know if people were actually effected or had medical problems due to these products.
+
+## Data Preparation
+
+The original FDA data set contained information about recalls for lots of reason and had recqlls for contamination and other potential health hazards. I trimmed this data down to just focus on food allergens to identify the data that would be relevant to my question.
+
+I used select() to keep variables that were linked to allergens so I could keep the event ID, classification, reason for the recall, dates, and information about the distribution and notification of the products that had been recalled.
+
+### Identifying Major Allergens
+
+The dataset from the FDA did not have a variable containing which allergen was the reason for the recall, it was instead included in the written description of the reasoning behind the recall so I had to pull it out.
+
+Using str_to_lower() it made these pretty easy to pull out because we could search for the allergens in all of them. After that I used filter() and str_detect() to find allergen and undeclared to seperate them from the conamination cases.
+
+Furthermore I used mutate() to create 9 logical variables for the 9 major allergens to look at for any eventID if there was that allergen in the recall. These values were all true or false, I did not want to have a categorical value of allergen because like stated before multiple allergens could be in the same event.
+
+Some allergens required additional search terms. For example, tree nuts could be identified by searching for specific types of nuts rather than only searching for the words "tree nut." I also adjusted the search for fish so that the word "shellfish" would not automatically be counted as fish.
+
+After identifying the allergens, I created an allergen_count variable by adding together the nine logical variables. Since R treats TRUE as 1 and FALSE as 0 when performing addition, this allowed me to calculate the number of identified allergens associated with each recall record.
+
+When I removed the recall's that did not contain any major allergens the data set shrunk to 6,298 recalls. Lastly I created an allergen_group variable that separated incidents with sesames. Recalls with both sesame and another allergen were also put into this group.
+
+### Product Records vs. Recall Events
+
+When I was first looking through the allergen recall data I noticed some observations with the same event ID. When using arrange() and count(), there was one event that contained 369 records.
+
+This was an issue because I could not treat ever record as an independent event because then larger recall events would have more influence over the results.
+
+I addressed this issue by grouping the records by event_id and then summarizing them to combined the records that were talking about one event. I then used any() to make sure at least one event with the allergen had been classified as Class I.
+
+This further brought our dataset down to 2348 unique events, having 87 of those involve sesame and 2261 having the other of the 9 major allergens.
+
+This event level data set was what I used for my analysis, but I also kept the product level results so I could compare from when I changed the unit of observation. 
+
+| Stage | Observations |
+|---|---:|
+| Original FDA records | 29,673 |
+| Filtered allergen records | 6,298 |
+| Unique recall events | 2,348 |
+| Sesame events | 87 |
+| Other allergen events | 2,261 |
+
+: Changes in dataset size throughout data preparation.
+
+## Analysis Methods
+
+When investigating the relation between the major food allergens and recall severity I used both logistic regression and exploratory data analysis to find if there were any connections
+
+## Exploratory Data Analysis
+
+I began with univariate analysis to better understand the distribution of variables. Examining the frequency of different recall classifications and number of events with all the major allergens and then the number of allergens in each event.
+
+Using tbl_summary() to create a summary table containing categorical and quantitative variables I could compare sesame related events with other allergen related events.
+
+In bivariate analysis I used proportional bar charts to look at recall severity in different allergens, comparing sesames rate of Class I, II , and III to the others. Comparing raw counts wouldn't have provided a fair comparison because of sesame having less recorded incidents.
+
+## Logistic Regression
+
+Because my response variable was binary I could use logistic regression. It was easy because every recall event was classified as Class I or not when looking at that logical value. A 1 or 0.
+
+My first event level model used sesame involvement as the explanatory variable. Looking at different classifications of recalls and if it differed to other allergen rates.
+
+My second event level model included both the sesame involvement and recall severity while accounting for number of allergens involved.
+
+Using glm() with the binomial family to fit these models. I then exponentiated the coefficients using exp(coef()) to obtain odds ratios, which were easier to interpret than the original log-odds coefficients.
+
+To evaluate the performance of my multiple logistic regression model I calculated predicted probabilities using predict(). I classified events with a predicted probability of at least 0.5 as Class I and compared these with actual classifications.
+
+```{r}
+model3 <- glm(
+  class_one ~ sesame,
+  data = recall_events,
+  family = binomial
+)
+
+model4 <- glm(
+  class_one ~ sesame + allergen_count,
+  data = recall_events,
+  family = binomial
+)
+```
+
+## Results
+
+After completing the data preparation process, my final dataset contained 2,348 unique recall events. Of these events, 87 involved sesame and 2,261 involved other major allergens. Sesame-related events represented approximately 3.7% of the events included in the analysis.
+
+The difference in sample sizes is important when interpreting the results. Since sesame had considerably fewer observations than the combined group of other allergens, comparing proportions rather than total counts provides a more useful comparison of recall severity.
+
+The following summary table provides an overview of the variables used in my analysis, separated by allergen group.
+```{r}
+recall_events |>
+  select(
+    allergen_group,
+    class_one,
+    allergen_count,
+    product_count,
+    milk,
+    peanut,
+    wheat,
+    soy,
+    egg,
+    tree_nut,
+    fish,
+    shellfish
+  ) |>
+  tbl_summary(by = allergen_group)
+```
+
+The table shows that most recall events involved only one identified major allergen. Approximately 74% of events involving other allergens contained only one identified allergen, compared with 57% of sesame-related events. Which is a significant reduction from the others.
+
+The median number of included product records per recall event was one for both groups. However some events contained considerably more records, which supports my decision to group the observations by event ID.
+
+The table also shows that approximately 43% of sesame-related events were classified as Class I compared with 51% of events involving other major allergens. This was different from my initial expectation and was the reason for further investigation using logistic regression.
+
+### Summary Statistics
+
+### Frequency of Major Allergen Recalls
+
+Before looking at the recall severity levels I wanted to compare how often the nine major allergens showed up in the recalls. I reorganized the variables using pivot_longer() so that the individual allergens could be compared in a graph.
+
+```{r}
+allergens_long <- recall_events |>
+  select(
+    event_id, class_one,
+    sesame, milk, peanut, wheat, soy,
+    egg, tree_nut, fish, shellfish
+  ) |>
+  pivot_longer(
+    cols = c(
+      sesame, milk, peanut, wheat, soy,
+      egg, tree_nut, fish, shellfish
+    ),
+    names_to = "allergen",
+    values_to = "present"
+  ) |>
+  filter(present == TRUE)
+ggplot(allergens_long, aes(
+  x = allergen,
+  fill = allergen == "sesame"
+)) +
+  geom_bar() +
+  scale_fill_manual(values = c(
+    "TRUE" = "#E9A23B", ## sesame color
+    "FALSE" = "#64748B"
+  )) +
+  coord_flip() +
+  labs(
+    title = "Recall Events by Major Allergen",
+    x = "Allergen",
+    y = "Number of Recall Events"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+Milk was the the allergen that appeared the most, it was in 883 recall events. The second most frequent was soy, followed by wheat and tree nuts.
+
+Sesame appeared in only 87 recalls, the second lowest of the major allergens. The lowest was shellfish.
+
+A possibility for the relatively small amount of recalls is that only recently in January 2023 was sesame added to the major allergens.
+
+These results shouldn't be interpreted as a measure of how common allergies are, they just look about frequency of them appearing in the recall descriptions. Additionally, events involving multiple allergens appear in more than one category.
+
+### Comparison of Recall Severity
+
+Although the frequency of recalls provides useful background information, it does not directly answer my research question. An allergen could appear in relatively few recall events but still have a high proportion of serious classifications.
+
+To investigate this relationship, I created a proportional bar chart comparing the percentage of Class I recall events across the nine major allergens.
+
+```{r}
+ggplot(allergens_long, aes(
+  x = allergen,
+  fill = class_one
+)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(
+    values = c(
+      "TRUE" = "#B91C1C",
+      "FALSE" = "#94A3B8"
+    ),
+    labels = c("Not Class I", "Class I")
+  ) +
+  coord_flip() +
+  labs(
+    title = "Recall Severity by Major Allergen",
+    x = "Allergen",
+    y = "Proportion",
+    fill = "Severity"
+  ) +
+  theme_minimal()
+```
+
+Recall events that contained egg's had the highest proportion of Class I recalls at 77.3%. The next closest was shellfish and milk with around 59% of their recalls being Class I.
+
+Sesame was down third to last with a rate of Class I recalls at 42.5%. The two lower than that were soy and wheat.
+
+These results were somewhat surprising because the frequency of an allergen did not necessarily correspond with its recall severity. For example, milk was the most frequently identified allergen, while egg had the highest observed Class I proportion.
+
+However, the sample sizes varied considerably between allergens. The results for groups such as sesame and shellfish may be less reliable than those for groups with larger sample sizes. These comparisons are descriptive and do not establish statistically significant differences between every individual allergen.
+
+### Impact of Data Preparation
+
+I think one of the most interesting findings was from comparing the product level analysis with the event level analysis.
+
+When I looked at all the product records as individual observations 39.6% of sesame recalls were Class I, compared to 37.5% when including recalls with other allergens involved.
+
+When I looked at the records by event ID however the relationship changed with around 42.5% of sesame recalls being Class I compared to 51% with other allergens. A flip of the relationship.
+
+This shows that the unit of observation had a big impact on the results. When we looked at large recall events as one it took away some of the influence of them and more evenly looked at smaller event classifications.Grouping the observations by event ID allowed each included recall event to contribute one observation. The event-level definition also classified an event as Class I if any included product record was Class I.
+
+| Unit of observation | Sesame Class I | Other allergens Class I |
+|---|---:|---:|
+| Product records | 39.6% | 37.5% |
+| Recall events | 42.5% | 51.0% |
+
+: Comparison of recall severity before and after grouping by event ID.
+
+```{r}
+ggplot(recall_events, aes(
+  x = allergen_group,
+  fill = class_one
+)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(
+    values = c(
+      "TRUE" = "#B91C1C",
+      "FALSE" = "#94A3B8"
+    ),
+    labels = c("Not Class I", "Class I")
+  ) +
+  labs(
+    title = "Event-Level Recall Severity",
+    x = "Allergen Group",
+    y = "Proportion",
+    fill = "Severity"
+  ) +
+  theme_minimal()
+```
+
+### Logistic Regression
+
+Although the visualizations suggested that sesame-related events had a lower proportion of Class I classifications, I wanted to determine whether there was sufficient statistical evidence to support this relationship.
+
+I first fitted a simple logistic regression model using sesame involvement as the explanatory variable and Class I classification as the response variable. The model produced an odds ratio of approximately 0.710 for sesame involvement. This suggests that sesame-related recall events had approximately 29% lower estimated odds of being classified as Class I compared with events involving other major allergens.
+
+However, the p-value was 0.121, which is greater than the significance level of 0.05. Therefore, there was not sufficient statistical evidence to conclude that sesame involvement was associated with different recall severity.
+
+I then fitted a multiple logistic regression model that included both sesame involvement and the number of identified allergens. I wanted to determine whether accounting for the number of allergens would change the relationship between sesame and recall severity.
+
+### Model Performance
+
+## Conclusion
+
+## Recommendations
+
+## Limitations
+
+## Ethics and Privacy
+
+## AI Disclosure
+
+## References

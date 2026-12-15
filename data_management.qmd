@@ -442,3 +442,9 @@ allergy_recalls |>
   arrange(desc(n))
 
 ```
+
+```{r}
+write_csv(recall_events, "data/recall_events.csv")
+write_csv(allergy_recalls, "data/allergy_recalls.csv")
+
+```
