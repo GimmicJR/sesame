@@ -1,57 +1,151 @@
-# Project 02 Proposal: <Nut Allergies are Evolving>
+# Project 02: <Sesame Allergen Recalls>
 
 **Team members:** <Jack Roue>
 
 See the [Project 02 instructions](https://data385.github.io/project/proj02_wholegame.html) for what goes in each section. Bullet points are great. Put any images in an `img/` folder.
 
-## 1. Problem statement
+## 1. Problem Statement
 
-_Who has the problem, what decision or need it involves, why it matters, and what you expect to find._
+As someone with a sesame allergy, I understand the importance of accurate food labeling and the risks associated with undeclared allergens. Sesame became the ninth major food allergen recognized under federal labeling requirements in January 2023.
 
-Being one of the people effected by this allergy that has become more prevalent among both adults and children. Around 0.23% of the US population has a convincing sesame allergy from the last census data. This project will focus on the Western United States and investigate how sesame allergies have changed over time. I also want to compare it with another emerging allergy, sunflower seeds. Understanding these trends and if they have any correlation we can try and predict things about the future of these allergies.
-## 2. Research question
+My original proposal focused on predicting the future prevalence of sesame allergies. However, after researching available datasets, I found that there was not enough accessible historical data to support that research question.
 
-_A clear association between a response and at least one predictor variable._
-How has the prevalence of sesame seed allergies changed over time in the western states, and can they be used to predict allergy rates in 2030.
+I decided to instead investigate FDA food recalls involving sesame and other major allergens. Understanding these recall patterns could help consumers and food manufacturers better understand the factors associated with serious food recalls.
 
-## 3. Data acquisition
+## 2. Research Question
 
-_In 1-2 sentences, describe the data you intend to collect and how you will get it._
+How does the likelihood of a Class I food recall differ between sesame-related recall events and events involving other major food allergens?
 
-One of my initial sources is Prevalence and Severity of Sesame Allergy in the United States, which uses survey responses from 78,851 U.S. adults and children. The survey was conducted in 2015–2016 and includes information about sesame allergy prevalence and geographic region.
-### a. Confirm viability
+A secondary question is whether the number of identified allergens is associated with the likelihood of a Class I recall.
 
-_Scraping: summarize the "Before You Scrape" checklist. Downloading: citation, link to the documentation, and how the data were originally collected. Collecting it yourself: how you are collecting it and where you are storing it._
-I will check the TOS robots.txt and see if I can download the information before I scrape this site. But I dont need to do this because the data is downloadable.
+## 3. Data Acquisition
 
-### b. Variables of interest
+The data were downloaded from the FDA Food Recall Enforcement Reports through openFDA in JSON format and imported into RStudio using the `jsonlite` library.
 
-_If you do not have the data yet, list the variables you plan to collect and the exact question text. Include 1) the variable name, 2) data type 3) description. Use bullet points._
-year, sesame_prevalence, allergen, region, population, and age_group.
+- [FDA Food Recall Enforcement Reports](https://open.fda.gov/apis/food/enforcement/)
+- [Dataset Download](https://open.fda.gov/apis/food/enforcement/download/)
+- [Variable Documentation](https://open.fda.gov/apis/food/enforcement/searchable-fields/)
 
-## 4. Data example
+### A. Confirm Viability
 
-_Scraping: a URL and an annotated screenshot. Downloading: a link to your rendered `data_management.pdf` with `glimpse()`. Collecting: a screenshot of one example row._
-https://pmc.ncbi.nlm.nih.gov/articles/PMC6681546/
-The study reports sesame allergy prevalence estimates across U.S. Census regions and estimates that 0.23% of the overall U.S. population had a convincing sesame allergy based on its criteria. After collecting the data, I will create a data_management.qmd file that imports and cleans the data. I will render it to data_management.pdf and include glimpse() to demonstrate the structure and variables in the final dataset.
-## 5. EDA
+The dataset is publicly available through the FDA and originates from its Recall Enterprise System, which documents information about recalled products, reasons for recalls, and recall classifications.
 
-_The techniques and functions you plan to use to import, wrangle, visualize, and explore the data, and why each is needed._
-tidyverse, ggplot for my libraries. read_csv() and other web sraping functions to import data. Then cleaning the data and grouping it before I plot to show any relations over time.
+The original dataset contained 29,673 observations and 25 variables. After filtering for potentially allergen-related recalls and grouping records by event ID, my final dataset contained 2,348 recall events.
+
+This exceeds the minimum requirement of 200 observations and contains both categorical and quantitative variables.
+
+The raw and cleaned datasets are stored locally in the data directory and excluded from GitHub using `.gitignore`.
+
+### B. Variables of Interest
+
+| Variable | Data Type | Description |
+|---|---|---|
+| `event_id` | Identifier | Unique identifier for a recall event |
+| `allergen_group` | Categorical | Sesame or other major allergens |
+| `class_one` | Categorical | Whether any included record within an event was classified as Class I |
+| `allergen_count` | Quantitative | Number of identified major allergens in an event |
+| `product_count` | Quantitative | Number of included product records per event |
+| `sesame` | Categorical | Whether sesame was identified |
+| `milk` | Categorical | Whether milk was identified |
+| `peanut` | Categorical | Whether peanuts were identified |
+| `wheat` | Categorical | Whether wheat was identified |
+| `soy` | Categorical | Whether soy was identified |
+| `egg` | Categorical | Whether eggs were identified |
+| `tree_nut` | Categorical | Whether tree nuts were identified |
+| `fish` | Categorical | Whether fish was identified |
+| `shellfish` | Categorical | Whether shellfish was identified |
+
+## 4. Data Example
+
+The original and cleaned datasets can be viewed using `glimpse()` in my data management document.
+
+- [Data Management Code](data_management.qmd)
+- [Rendered Data Management PDF](data_management.pdf)
+
+The following table shows how the number of observations changed throughout the data preparation process.
+
+| Data Preparation Stage | Observations |
+|---|---:|
+| Original FDA records | 29,673 |
+| Filtered allergen records | 6,298 |
+| Unique recall events | 2,348 |
+| Sesame-related events | 87 |
+| Other allergen events | 2,261 |
+
+Each row in the final dataset represents one recall event rather than an individual product record.
+
+## 5. Exploratory Data Analysis
+
+I used the following techniques to import, clean, explore, and visualize the data:
+
+- `fromJSON()` to import the original FDA dataset.
+- `glimpse()` to examine the structure and variable types.
+- `select()` to keep relevant variables.
+- `str_to_lower()` to standardize recall descriptions.
+- `str_detect()` and `filter()` to identify potentially allergen-related recalls.
+- `mutate()` to create allergen indicators, allergen counts, and recall severity variables.
+- `group_by()` and `summarize()` to combine product records sharing the same event ID.
+- `count()` and `arrange()` to examine recall frequencies and repeated events.
+- `pivot_longer()` to compare all nine major allergens.
+- `tbl_summary()` to summarize categorical and quantitative variables.
+- `ggplot()` and `geom_bar()` to visualize recall frequency and severity.
+
+I used proportional bar charts to compare recall severity because the number of sesame-related events was considerably smaller than the number involving other major allergens.
 
 ## 6. Modeling
 
-_The models you plan to use, your response and predictor variables, and why the models fit your research question._
-I want to use linear regression te examine the relationship between date and sesame allergies. The predictor will be the year and the response will be the rate of allergy.
-lm(sesame_prevalence ~ year, data = allergy_data)
-The slope of regression will help find out if the rise of sesame allergy is associated with time.If I find more historical data I will use a fitted regression line to estimate sesame allerigy in 2030 because predicting outside years in the data would be extrapolation.
+I used logistic regression because my response variable was binary: whether a recall event met my definition of Class I severity.
+
+My first event-level model examined the relationship between sesame involvement and recall severity.
+
+```r
+model3 <- glm(
+  class_one ~ sesame,
+  data = recall_events,
+  family = binomial
+)
+```
+
+My second event-level model included the number of identified allergens as an additional explanatory variable.
+
+```r
+model4 <- glm(
+  class_one ~ sesame + allergen_count,
+  data = recall_events,
+  family = binomial
+)
+```
+
+I used odds ratios and p-values to interpret the relationships between the explanatory variables and recall severity.
+
+I also evaluated the multiple logistic regression model by comparing its predicted classifications with the actual classifications and calculating its accuracy relative to a majority-class baseline.
 
 ## 7. Communicate
 
-_How you plan to present your results (website, poster, or short slide presentation)._
-Quarto website
+The results of this project are communicated through a written Quarto research report and a short slide presentation.
 
-## 8. LLM disclaimer
+The presentation focuses on the research question, data preparation, differences between major allergens, logistic regression results, model performance, recommendations, and limitations.
 
-_Whether and how you will use AI tools: the specific tool, its use, and your data protection methods. If you won't use any, say so._
-I plan to use ChatGPT as an AI tool during this project. I will use ChatGPT to help troubleshoot code, understand errors, and revise written explanations for clarity. I wont give it any personal identifiable information, private medical information, or other sensitive data as it will all come from public credible sources.
+### Key Findings
+
+- Sesame-related recall events had a Class I proportion of 42.5%, compared with 51.0% for other major allergens.
+- Grouping product records by event ID reversed the direction of the observed relationship between sesame and recall severity.
+- Sesame involvement was not a statistically significant predictor of recall severity at the 5% significance level.
+- Each additional identified allergen was associated with approximately 10% higher estimated odds of a Class I event, holding sesame involvement constant.
+- The multiple logistic regression model achieved 51.19% in-sample accuracy, compared with a baseline accuracy of 50.72%.
+
+These results suggest that allergen type and count alone are not strong predictors of recall severity.
+
+### Final Report
+
+- [Research Report — PDF](report.pdf)
+- [Research Report — HTML with R Code](report.html)
+- [Quarto Report Source](report.qmd)
+
+## 8. LLM Disclaimer
+
+In my original proposal, I stated that I planned to use ChatGPT to help troubleshoot R code, understand errors, and revise written explanations for clarity.
+
+During the project, I also used ChatGPT to help identify a more accessible data source, refine my research question, organize my data preparation process, and sometimes suggest correct visualizations. I ran the analysis in RStudio, reviewed the outputs, and used the results from my own analysis as the basis for the findings presented in this report.
+
+I did not provide private medical records or sensitive personal data to the AI tool. The analysis was based on publicly available FDA records and outputs generated from those records.

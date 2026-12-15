@@ -298,16 +298,137 @@ However, the p-value was 0.121, which is greater than the significance level of 
 
 I then fitted a multiple logistic regression model that included both sesame involvement and the number of identified allergens. I wanted to determine whether accounting for the number of allergens would change the relationship between sesame and recall severity.
 
+| Model | Predictor | Odds ratio | P-value |
+|---|---|---:|---:|
+| Simple logistic | Sesame | 0.710 | 0.121 |
+| Multiple logistic | Sesame | 0.671 | 0.0738 |
+| Multiple logistic | Allergen count | 1.100 | 0.0478 |
+
+: Logistic regression results for event-level recall severity.
+
+After looking at the number of allergens it showed us sesame related events had around a 32.9% lower change of being classified as Class I. But the p-value of 0.0738 is greater than 0.05.
+
+Every additional allergen was associated with approximately 10% higher change of being a Class I recall, holding the sesame involvement constant.
+
+The p-value for the allergen count was 0.0478, slightly below the significance level of 0.05 We should be careful about interpretation of this while I did not reach the exact significance level we wanted but it still provides some evidence of association.
+
+Overall, neither event-level model provided sufficient statistical evidence that sesame involvement was associated with different recall severity. The number of identified allergens appeared to have some relationship with severity, but I wanted to investigate whether this relationship was strong enough to make useful predictions.
+
 ### Model Performance
+
+However finding a statistically significant relationship doesnt automatically mean a model is useful to make predictions on it. When evaluating my multiple logistic regression model, I compared the predicted classification with the actual classifications using a probability of 0.5 as the threshold for classifying an event Class I.
+
+```{r}
+recall_events <- recall_events |>
+  mutate(
+    predicted = predict(model4, type = "response"),
+    prediction = if_else(predicted >= 0.5, TRUE, FALSE)
+  )
+```
+
+| Actual classification | Predicted Not Class I | Predicted Class I |
+|---|---:|---:|
+| Not Class I | 47 | 1,110 |
+| Class I | 36 | 1,155 |
+
+: Confusion matrix for the multiple logistic regression model.
+
+```{r}
+recall_events |>
+  mutate(
+    correct = if_else(
+      class_one == prediction,
+      "Correct", "Incorrect"
+    )
+  ) |>
+  ggplot(aes(x = correct, fill = correct)) +
+  geom_bar() +
+  scale_fill_manual(values = c(
+    "Correct" = "#64748B",
+    "Incorrect" = "#B91C1C"
+  )) +
+  labs(
+    title = "Logistic Regression Prediction Accuracy",
+    x = "Prediction Result",
+    y = "Number of Recall Events"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+The multiple logistic regression model had an accuracy of around 51.2% compared with the baseline that always predicted the most common classification of recall that was around 50.7% accurate.
+
+My model only improved by around 0.5% and predicted Class I for around 96.5% if recall events, regardless of classification.
+
+Although allergen count had a statistically significant association with recall severity, it did not result in a model useful for classification.
+
+This demonstrates the difference in recognizing a statistical relationship and developing an accurate model. Based on these results, sesame involvement and number of allergen can not accurately predict the recall severity.
 
 ## Conclusion
 
+The goal of this project was to determine how the likelihood of a Class I food recall differs between sesame-related recall events and events involving other major food allergens. And gain a better insight to how different allergens recalls are classified.
+
+Based on the event-level analysis, sesame-related recalls had a lower observed proportion of Class I classifications than recalls involving other major allergens. However, neither of my logistic regression models provided sufficient statistical evidence that sesame involvement was associated with different recall severity.
+
+The number of identified allergens showed a positive association with recall severity, although the relationship was only narrowly statistically significant. The multiple logistic regression model also performed very similarly to the baseline, suggesting that the variables included in the model were not strong predictors of severity.
+
+One of the most valuable findings from this project was how changing the unit of observation affected my results. The direction of the relationship between sesame and recall severity changed after grouping product records into individual recall events. This demonstrated the importance of understanding the structure of a data set before drawing conclusions from a statistical model.
+
 ## Recommendations
+
+Based on these finding, I would recommend that consumers with food allergies continue to take relevant food recall notices seriously regardless of which major allergen is involved. Although sesame-related recall events had a lower observed proportion of Class I classifications, there was not evidence to conclude that sesame recalls were less severe. Additionally, FDA recall classifications do not directly measure the danger an individual allergen presents to a specific person.
+
+For food manufacturers, the results suggest that identifying the type and number of allergens alone may not be enough to determine the potential severity of a recall. Manufacturers should continue to prioritize accurate labeling, preventing cross-contact, and identifying undeclared ingredients. Especially when multiple allergens are in an item.
+
+I would not recommend using my current logistic regression model as a tool for predicting recall severity because it performed only slightly better than the baseline.
+
+Future research could investigate additional variables, such as the amount of allergen present, the number of products affected, and the circumstances surrounding each recall. These variables may provide a better understanding of why certain recalls receive more serious classifications.
 
 ## Limitations
 
+One of the main limitations of this project was the process used to identify allergens. Since the FDA dataset did not contain a separate variable identifying each allergen, I relied on keyword searches within the recall descriptions which could possible miss or leave out some data.
+
+Although I inspected examples of these descriptions and adjusted some of my search terms the process was not perfect. Some records may have been incorrectly included, while others may have been excluded because they used different descriptions or words. This affects the validity of my allergen classifications.
+
+Another limitation was the difference in sample sizes between sesame and other allergens. Only 87 of the 2,348 recall events involved sesame. This smaller sample size increases uncertainty when estimating the relationship between sesame and recall severity. I hope in the future there is more data around sesame recalls as it becomes more recognized as a major allergen. Changes in labeling requirements, reporting practices, and enforcement over time may have influenced which recalls appeared in the data set. My models did not account for these changes.
+
+Finally, my model was evaluated using the same observations used to fit it. This limits my ability to determine how well the model would perform on new recall events.
+
+The results should therefore be interpreted as associations within the analyzed FDA recall records, rather than evidence of causation or the actual prevalence and danger of individual food allergies.
+
 ## Ethics and Privacy
+
+The data used in this project were obtained from publicly available FDA food recall records. The analysis focused on products, recall events, allergen descriptions, and recall classifications rather than personal information about individual consumers.
+
+To reduce unnecessary privacy concerns, I excluded variables such as company addresses and other information that was not relevant to my research question. I also kept the raw dataset and cleaned data files out of my public GitHub repository.
+
+An important ethical consideration was how the results could be interpreted by people with food allergies. Presenting sesame as less dangerous based only on recall classifications could be misleading and potentially harmful.
+
+For this reason, I distinguished between recall severity and the severity of individual allergic reactions throughout the project. I also reported the uncertainty in my findings and avoided making causal claims that were not supported by the data.
+
+The goal of the project was to better understand food recall patterns, not to rank allergens according to how dangerous they are to consumers.
 
 ## AI Disclosure
 
+
+In my original proposal, I stated that I planned to use ChatGPT to help troubleshoot R code, understand errors, and revise written explanations for clarity.
+
+During the project, I also used ChatGPT to help identify a more accessible data source, refine my research question with the new data set in mind, help interpret statistical results, and suggest visualizations.
+
+My use of AI therefore expanded beyond what I originally anticipated.
+
+I did not provide private medical records or sensitive personal data to the AI tool. The analysis was based on publicly available FDA records and outputs generated from those records.
+
+
 ## References
+
+
+U.S. Food and Drug Administration. (n.d.). *Food Recall Enforcement Reports*. openFDA. https://open.fda.gov/apis/food/enforcement/
+
+U.S. Food and Drug Administration. (n.d.). *Food Enforcement Reports: Searchable Fields*. openFDA. https://open.fda.gov/apis/food/enforcement/searchable-fields/
+
+U.S. Food and Drug Administration. (n.d.). *Food Allergies*. https://www.fda.gov/food/food-labeling-nutrition/food-allergies
+
+Warren, C. M., Chadha, A. S., Sicherer, S. H., Jiang, J., & Gupta, R. S. (2019). Prevalence and severity of sesame allergy in the United States. *JAMA Network Open, 2*(8), e199144. https://doi.org/10.1001/jamanetworkopen.2019.9144
+
+(This last referenace was from the first proposal so I wanted to keep it in as I talked about my original idea in this project)
