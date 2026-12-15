@@ -1,0 +1,207 @@
+---
+title: "Sesame Recall Management"
+author: "Jack Roue"
+format: pdf
+execute:
+  warning: false
+  message: false
+---
+
+## Data
+My data was  from the FDA Food Recall Enforcement Reports through openFDA.
+
+```{r}
+library(tidyverse)
+library(jsonlite)
+library(lubridate)
+library(gtsummary)
+library(broom)
+```
+
+```{r}
+files <- list.files(
+  "data",
+  pattern = "\\.json$",
+  full.names = TRUE
+)
+
+raw_data <- fromJSON(files[1])
+
+recalls <- as_tibble(raw_data$results)
+
+glimpse(recalls)
+```
+
+```{r}
+recalls |>
+  summarize(total = n())
+recalls |>
+  count(classification)
+recalls |>
+  select(reason_for_recall)
+recalls <- recalls |>
+  select(
+    event_id,
+    classification,
+    reason_for_recall,
+    recall_initiation_date,
+    report_date,
+    state,
+    distribution_pattern,
+    voluntary_mandated,
+    initial_firm_notification
+  )
+
+glimpse(recalls)
+```
+```{r}
+recalls <- recalls |>
+  mutate(reason_for_recall = str_to_lower(reason_for_recall))
+
+allergy_recalls <- recalls |>
+  filter(
+    str_detect(reason_for_recall, "allergen") |
+    str_detect(reason_for_recall, "undeclared")
+  )
+
+allergy_recalls <- allergy_recalls |>
+  mutate(
+    sesame = str_detect(reason_for_recall, "sesame"),
+    milk = str_detect(reason_for_recall, "milk"),
+    peanut = str_detect(reason_for_recall, "peanut"),
+    wheat = str_detect(reason_for_recall, "wheat"),
+    soy = str_detect(reason_for_recall, "soy"),
+    egg = str_detect(reason_for_recall, "egg"),
+    tree_nut = str_detect(reason_for_recall, "tree nut"),
+    fish = str_detect(reason_for_recall, "fish"),
+    shellfish = str_detect(reason_for_recall, "shellfish")
+  )
+```
+
+```{r}
+allergy_recalls <- allergy_recalls |>
+  mutate(
+    allergen_count = sesame + milk + peanut + wheat +
+      soy + egg + tree_nut + fish + shellfish
+  ) |>
+  filter(allergen_count > 0)
+
+```
+
+```{r}
+
+allergy_recalls <- allergy_recalls |>
+  mutate(
+    allergen_group = if_else(
+      sesame == TRUE,
+      "Sesame",
+      "Other Allergens"
+    )
+  )
+```
+
+```{r}
+allergy_recalls |>
+  count(allergen_group)
+
+allergy_recalls |>
+  count(allergen_group, classification)
+
+ggplot(allergy_recalls, aes(x = classification)) +
+  geom_bar() +
+  labs(
+    title = "Distribution of Recall Classifications",
+    x = "Classification",
+    y = "Count"
+  )
+```
+
+```{r}
+ggplot(allergy_recalls, aes(x = allergen_group)) +
+  geom_bar() +
+  labs(
+    title = "Sesame vs. Other Allergen Recalls",
+    x = "Allergen Group",
+    y = "Count"
+  )
+```
+
+```{r}
+ggplot(allergy_recalls, aes(
+  x = allergen_group,
+  fill = classification
+)) +
+  geom_bar(position = "fill") +
+  labs(
+    title = "Recall Severity by Allergen Group",
+    x = "Allergen Group",
+    y = "Proportion"
+  )
+
+```
+```{r}
+allergy_recalls |>
+  group_by(allergen_group) |>
+  summarize(
+    total = n(),
+    proportion = mean(classification == "Class I")
+  )
+```
+```{r}
+allergy_recalls <- allergy_recalls |>
+  mutate(class_one = classification == "Class I")
+
+model <- glm(
+  class_one ~ sesame,
+  data = allergy_recalls,
+  family = binomial
+)
+
+summary(model)
+
+```
+```{r}
+exp(coef(model))
+```
+
+```{r}
+allergy_recalls |>
+  count(allergen_group, classification)
+allergy_recalls |>
+  group_by(allergen_group) |>
+  summarize(
+    total = n(),
+    proportion = mean(class_one)
+  )
+```
+
+```{r}
+allergy_recalls |>
+  count(event_id) |>
+  arrange(desc(n))
+allergy_recalls |>
+  count(allergen_count)
+```
+
+```{r}
+ggplot(allergy_recalls, aes(
+  x = factor(allergen_count),
+  fill = classification
+)) +
+  geom_bar(position = "fill") +
+  labs(
+    title = "Recall Severity by Number of Allergens",
+    x = "Number of Allergens",
+    y = "Proportion"
+  )
+```
+
+```{r}
+model2 <- glm(
+  class_one ~ sesame + allergen_count,
+  data = allergy_recalls,
+  family = binomial
+)
+
+summary(model2)
+```
