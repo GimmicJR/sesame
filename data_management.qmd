@@ -1,7 +1,9 @@
 ---
 title: "Sesame Recall Management"
 author: "Jack Roue"
-format: pdf
+format: 
+  pdf:
+    echo: false
 execute:
   warning: false
   message: false
@@ -31,7 +33,7 @@ recalls <- as_tibble(raw_data$results)
 
 glimpse(recalls)
 ```
-
+## Initial Data Exploration
 ```{r}
 recalls |>
   summarize(total = n())
@@ -50,6 +52,9 @@ recalls <- recalls |>
     distribution_pattern,
     voluntary_mandated,
     initial_firm_notification
+  ) |>
+  mutate(
+    reason_for_recall = str_to_lower(reason_for_recall)
   )
 
 glimpse(recalls)
@@ -62,9 +67,7 @@ allergy_recalls <- recalls |>
   filter(
     str_detect(reason_for_recall, "allergen") |
     str_detect(reason_for_recall, "undeclared")
-  )
-
-    allergy_recalls <- allergy_recalls |>
+  ) |>
   mutate(
     sesame = str_detect(reason_for_recall, "sesame"),
     milk = str_detect(reason_for_recall, "milk"),
@@ -75,13 +78,17 @@ allergy_recalls <- recalls |>
     tree_nut = str_detect(reason_for_recall,
       "tree nut|almond|cashew|walnut|pecan|pistachio|hazelnut"),
     fish = str_detect(reason_for_recall,
-      "\\bfish\\b|salmon|tuna|cod"),
+      "\\b(fish|salmon|tuna|cod)\\b"),
     shellfish = str_detect(reason_for_recall,
       "shellfish|shrimp|crab|lobster")
   ) |>
   mutate(
-    allergen_count = sesame + milk + peanut + wheat +
-      soy + egg + tree_nut + fish + shellfish
+    allergen_count = sesame + milk + peanut +
+      wheat + soy + egg + tree_nut + fish + shellfish,
+    allergen_group = if_else(
+      sesame, "Sesame", "Other Allergens"
+    ),
+    class_one = classification == "Class I"
   ) |>
   filter(allergen_count > 0)
 
@@ -106,13 +113,20 @@ allergy_recalls |>
 allergy_recalls |>
   count(allergen_group, classification)
 
-ggplot(allergy_recalls, aes(x = classification)) +
+ggplot(allergy_recalls, aes(x = classification, fill = classification)) +
   geom_bar() +
+  scale_fill_manual(values = c(
+    "Class I" = "#B91C1C", ## red
+    "Class II" = "#E9A23B", ## sesame color!
+    "Class III" = "#94A3B8" ## silver
+  )) +
   labs(
     title = "Distribution of Recall Classifications",
     x = "Classification",
     y = "Count"
-  )
+  )  +
+  theme_minimal() +
+  theme(legend.position = "none")
 ```
 
 ```{r}
