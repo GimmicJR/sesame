@@ -64,7 +64,7 @@ allergy_recalls <- recalls |>
     str_detect(reason_for_recall, "undeclared")
   )
 
-allergy_recalls <- allergy_recalls |>
+    allergy_recalls <- allergy_recalls |>
   mutate(
     sesame = str_detect(reason_for_recall, "sesame"),
     milk = str_detect(reason_for_recall, "milk"),
@@ -72,14 +72,13 @@ allergy_recalls <- allergy_recalls |>
     wheat = str_detect(reason_for_recall, "wheat"),
     soy = str_detect(reason_for_recall, "soy"),
     egg = str_detect(reason_for_recall, "egg"),
-    tree_nut = str_detect(reason_for_recall, "tree nut"),
-    fish = str_detect(reason_for_recall, "fish"),
-    shellfish = str_detect(reason_for_recall, "shellfish")
-  )
-```
-
-```{r}
-allergy_recalls <- allergy_recalls |>
+    tree_nut = str_detect(reason_for_recall,
+      "tree nut|almond|cashew|walnut|pecan|pistachio|hazelnut"),
+    fish = str_detect(reason_for_recall,
+      "\\bfish\\b|salmon|tuna|cod"),
+    shellfish = str_detect(reason_for_recall,
+      "shellfish|shrimp|crab|lobster")
+  ) |>
   mutate(
     allergen_count = sesame + milk + peanut + wheat +
       soy + egg + tree_nut + fish + shellfish
@@ -204,4 +203,78 @@ model2 <- glm(
 )
 
 summary(model2)
+```
+
+```{r}
+recall_events <- allergy_recalls |>
+  filter(!is.na(event_id), event_id != "") |>
+  group_by(event_id) |>
+  summarize(
+    sesame = any(sesame),
+    milk = any(milk),
+    peanut = any(peanut),
+    wheat = any(wheat),
+    soy = any(soy),
+    egg = any(egg),
+    tree_nut = any(tree_nut),
+    fish = any(fish),
+    shellfish = any(shellfish),
+    class_one = any(class_one),
+    product_count = n()
+  )
+
+```
+
+```{r}
+recall_events <- recall_events |>
+  mutate(
+    allergen_count = sesame + milk + peanut +
+      wheat + soy + egg + tree_nut + fish + shellfish,
+    allergen_group = if_else(
+      sesame,
+      "Sesame",
+      "Other Allergens"
+    )
+  )
+  glimpse(recall_events)
+
+```
+
+```{r}
+recall_events |>
+  count(allergen_group, class_one)
+
+recall_events |>
+  group_by(allergen_group) |>
+  summarize(
+    total = n(),
+    proportion = mean(class_one)
+  )
+
+```
+
+```{r}
+model3 <- glm(
+  class_one ~ sesame,
+  data = recall_events,
+  family = binomial
+)
+
+summary(model3)
+
+exp(coef(model3))
+
+```
+
+```{r}
+model4 <- glm(
+  class_one ~ sesame + allergen_count,
+  data = recall_events,
+  family = binomial
+)
+
+summary(model4)
+
+exp(coef(model4))
+
 ```
